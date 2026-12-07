@@ -13,6 +13,7 @@ static int history[MAX_HIST][ROWS][COLS];
 static int hist_len;
 static int hist_pos;
 static int generation;
+static int wrap_edges;
 
 static void reset_history(void) {
     hist_len = 0;
@@ -27,6 +28,12 @@ static int count_neighbors(int y, int x) {
             if (dy == 0 && dx == 0) continue;
             int ny = y + dy;
             int nx = x + dx;
+            if (wrap_edges) {
+                if (ny < 0) ny = ROWS - 1;
+                if (ny >= ROWS) ny = 0;
+                if (nx < 0) nx = COLS - 1;
+                if (nx >= COLS) nx = 0;
+            }
             if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS)
                 count += grid[ny][nx];
         }
@@ -66,7 +73,8 @@ static void save_history(void) {
 }
 
 static void draw(void) {
-    printf("\033[2J\033[HGeneration: %d\n", generation);
+    printf("\033[2J\033[HGeneration: %d | Edges: %s\n", generation,
+           wrap_edges ? "wrap" : "fixed");
     printf("   ");
     for (int x = 0; x < COLS; x++) printf("%d ", x % 10);
     putchar('\n');
@@ -97,13 +105,17 @@ int main(void) {
     const struct timespec delay = {0, 120000000L};
     draw();
     while (1) {
-        printf("Enter: step | s: run 100 | r: random | c: clear | q: quit\n"
+        printf("Enter: step | s: run 100 | r: random | c: clear | w: toggle edges | q: quit\n"
                "x y: toggle cell (x=0..34, y=0..24) > ");
         fflush(stdout);
         if (!fgets(line, sizeof line, stdin)) break;
 
         if (line[0] == 'q') break;
-        if (line[0] == 'c') {
+        if (line[0] == 'w') {
+            wrap_edges = !wrap_edges;
+            reset_history();
+            draw();
+        } else if (line[0] == 'c') {
             memset(grid, 0, sizeof grid);
             reset_history();
             draw();
