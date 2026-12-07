@@ -61,8 +61,10 @@ static int all_dead(void) {
 }
 
 static int is_looped(void) {
-    for (int h = 0; h < hist_len; h++)
-        if (memcmp(history[h], grid, sizeof grid) == 0) return 1;
+    for (int h = 0; h < hist_len; h++) {
+        int index = (hist_pos - hist_len + h + MAX_HIST) % MAX_HIST;
+        if (memcmp(history[index], grid, sizeof grid) == 0) return 1;
+    }
     return 0;
 }
 
@@ -70,6 +72,15 @@ static void save_history(void) {
     memcpy(history[hist_pos], grid, sizeof grid);
     hist_pos = (hist_pos + 1) % MAX_HIST;
     if (hist_len < MAX_HIST) hist_len++;
+}
+
+static int undo_step(void) {
+    if (hist_len == 0) return 0;
+    hist_pos = (hist_pos - 1 + MAX_HIST) % MAX_HIST;
+    memcpy(grid, history[hist_pos], sizeof grid);
+    hist_len--;
+    if (generation > 0) generation--;
+    return 1;
 }
 
 static void draw(void) {
@@ -105,13 +116,16 @@ int main(void) {
     const struct timespec delay = {0, 120000000L};
     draw();
     while (1) {
-        printf("Enter: step | s: run 100 | r: random | c: clear | w: toggle edges | q: quit\n"
+        printf("Enter: step | s: run 100 | u: undo | r: random | c: clear | w: toggle edges | q: quit\n"
                "x y: toggle cell (x=0..34, y=0..24) > ");
         fflush(stdout);
         if (!fgets(line, sizeof line, stdin)) break;
 
         if (line[0] == 'q') break;
-        if (line[0] == 'w') {
+        if (line[0] == 'u') {
+            if (undo_step()) draw();
+            else puts("Nothing to undo.");
+        } else if (line[0] == 'w') {
             wrap_edges = !wrap_edges;
             reset_history();
             draw();
